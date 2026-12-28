@@ -280,6 +280,7 @@ async function run() {
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});
       console.error('Indexer error:', err.message);
+      if (process.env.RUN_ONCE === 'true') throw err;
       await sleep(POLL_MS * 2);
     } finally {
       client.release();
