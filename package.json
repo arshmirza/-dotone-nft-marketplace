@@ -1,16 +1,18 @@
 {
   "name": "dotone-nft-marketplace",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Standalone NFT marketplace for DotOne Smart Chain (chain ID 505)",
+  "engines": { "node": ">=20" },
   "scripts": {
-    "api": "node api/server.js",
-    "indexer": "node indexer/indexer.js",
-    "check": "node --check api/server.js && node --check indexer/indexer.js",
-    "db:init": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f indexer/schema.sql",
-    "compile:contracts": "solcjs --base-path . --include-path node_modules --bin --abi contracts/DotOneNFT.sol contracts/DotOneMarketplace.sol -o artifacts",
-    "test:rpc": "node scripts/check-dotone.js"
+    "api": "node server.js",
+    "indexer": "node indexer.js",
+    "indexer:once": "RUN_ONCE=true node indexer.js",
+    "check": "node --check server.js && node --check indexer.js && node --check check-dotone.js && node --check init-db.js",
+    "db:init": "node init-db.js",
+    "compile:contracts": "solcjs --base-path . --include-path node_modules --bin --abi DotOneNFT.sol DotOneMarketplace.sol -o artifacts",
+    "test:rpc": "node check-dotone.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
