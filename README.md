@@ -1,39 +1,47 @@
 # DotOne NFT Marketplace
 
-Standalone NFT marketplace project for **DotOne Smart Chain (Chain ID 505)**.
-This repository is independent from My DOTO Wallet.
+Standalone NFT marketplace for **DotOne Smart Chain (Chain ID 505)**. This repository is independent from My DOTO Wallet.
 
-## Included modules
+## Repository layout
 
-- `frontend/dotone_nft_market.html` — Persian RTL single-page wallet-connected interface.
-- `contracts/DotOneNFT.sol` — ERC-721 collection contract with ERC-2981 royalties.
-- `contracts/DotOneMarketplace.sol` — fixed-price listings, native DOTO/ERC-20 payments, offers and pull-based proceeds.
-- `indexer/` — PostgreSQL schema and event indexer.
-- `api/server.js` — Explore, stats, profile, offers, activity and health endpoints.
+- `frontend/index.html` — static Persian RTL marketplace interface for Cloudflare Pages.
+- `DotOneNFT.sol` and `DotOneMarketplace.sol` — Solidity contracts.
+- `server.js` — Express API.
+- `indexer.js` and `schema.sql` — PostgreSQL event indexer and schema.
+- `check-dotone.js` — read-only RPC smoke check.
+- `render.yaml` — Render API deployment blueprint.
+- `.github/workflows/indexer.yml` — scheduled, one-batch indexer workflow.
 
-## Requirements
+## Free-tier deployment
 
-- Node.js 20+
-- PostgreSQL 14+
-- Solidity 0.8.24
-- A wallet supporting EIP-1193
+### 1. Database (Neon)
 
-## Local setup
+Create a PostgreSQL project at https://neon.com and copy its connection string. Keep it private; do not commit it to GitHub.
 
-```bash
-npm install
-cp .env.example .env
-# Edit .env and set DATABASE_URL plus deployed NFT_CONTRACT and MARKET_CONTRACT.
-npm run db:init
-npm run compile:contracts
-npm run test:rpc
-npm run api
-# In a second terminal:
-npm run indexer
-```
+### 2. API (Render)
 
-Serve the frontend from a local static server (for example `npx http-server frontend -p 8080`).
-Set `CORS_ORIGINS` to the exact frontend origin when running the API in a non-local environment.
+Create a Blueprint from this repository at https://render.com and select `render.yaml`. Set `DATABASE_URL` to the Neon connection string. The build runs the idempotent schema initializer, then starts the API.
+
+After deploy, check `https://YOUR-SERVICE.onrender.com/health`. Free web services may sleep when idle.
+
+### 3. Frontend (Cloudflare Pages)
+
+Connect the same repository at https://pages.cloudflare.com with:
+- Production branch: `main`
+- Root directory: `frontend`
+- Build command: leave empty
+- Build output directory: `.`
+
+Open the deployed site and enter the Render service origin in the **آدرس API بازار** field (no trailing slash).
+
+### 4. Scheduled indexer
+
+The GitHub Actions workflow runs every 15 minutes and can also be started manually. In repository Settings → Secrets and variables → Actions, add:
+- `DATABASE_URL` — Neon connection string
+- `NFT_CONTRACT` — deployed NFT contract address
+- `MARKET_CONTRACT` — deployed marketplace contract address
+
+Optionally add the repository variable `START_BLOCK` to the block immediately before the first relevant contract event. The workflow skips indexing until all required secrets are present. GitHub Actions is a periodic batch runner, not a continuously running indexer.
 
 ## Network
 
@@ -42,54 +50,26 @@ Set `CORS_ORIGINS` to the exact frontend origin when running the API in a non-lo
 - RPC: `https://rpc.dotone.online`
 - Explorer: `https://dotscan.one`
 
-## Frontend Explore
+## Local development
 
-The frontend now reads `/api/explore` and `/api/stats`, supports name/token-ID search,
-sort order and pagination, and submits native-DOTO purchases using the listing ID and
-exact indexed wei price. Enter the deployed NFT and marketplace contract addresses in
-the contract settings section. Set the API base URL to the deployed API origin.
+Requires Node.js 20+ and PostgreSQL.
 
-ERC-20 purchases remain deliberately disabled in the UI until an explicit token allowlist,
-approval flow, and token-decimal handling are implemented.
+```bash
+npm install
+cp .env.example .env
+# Set DATABASE_URL and deployed contract addresses as applicable.
+npm run db:init
+npm run check
+npm run test:rpc
+npm run api
+```
 
-## Testnet smoke check
+Run the continuous indexer separately with `npm run indexer`; for a single indexing batch use `npm run indexer:once`.
 
-`npm run test:rpc` performs read-only RPC checks against Chain ID 505. If deployed
-contract addresses are supplied in `.env`, it also verifies that bytecode exists at
-those addresses. It never sends a transaction.
+## Safety and deployment status
 
-## Important deployment status
+This is a starter implementation, not an audited production marketplace. The frontend and API can be hosted before contracts are deployed, but the marketplace will not show indexed NFTs until valid NFT and marketplace contract addresses are configured and the indexer has processed their events.
 
-The supplied ZIP is a starter implementation, not a production-ready marketplace.
-The frontend currently requires contract addresses to be entered manually and does not yet consume the Explore API.
-No contract addresses are configured in `.env.example`; zero addresses are placeholders only.
-Do not deploy to mainnet or use real funds until the contracts have been independently audited and tested on a testnet.
+Do not deploy contracts or use real funds until Solidity compilation, automated tests, testnet validation, and an independent security review are complete. No contract addresses are configured by default. ERC-20 purchases remain disabled pending a safe token allowlist and approval/decimal handling.
 
-## Initial review notes
-
-- Listing IDs now use a monotonically increasing contract nonce and no longer depend on `tx.origin`.
-- NFT minting remains permissionless by design in this starter; confirm whether public minting is intended before mainnet.
-- Expired offer escrow can now be reclaimed by anyone, with the refund always returned to the original buyer.
-- The browser UI is an admin/interaction prototype, not yet a complete browse-and-buy marketplace.
-- ERC-20 listing purchases require buyer allowance, but the current UI does not implement the approval flow.
-- The indexer is configured for one NFT contract and one marketplace contract only.
-
-
-## Work completed in v0.2
-
-- Added an Explore interface connected to the API: NFT cards, metadata images, search,
-  sorting, pagination, market statistics and native-DOTO purchase transactions.
-- Kept ERC-20 purchases disabled in the UI because a safe approval/token-decimal flow
-  and an explicit payment-token allowlist are not yet implemented.
-- Removed `tx.origin` from listing-ID generation and replaced it with a chain/contract
-  scoped monotonic nonce.
-- Added permissionless cleanup for expired offers; refunds always return to the offer buyer.
-- Added recipient/URI/royalty bounds to the NFT contract.
-- Added a read-only RPC/contract-code smoke-check script.
-
-## Verification performed in this workspace
-
-- `node --check` passed for API, indexer, RPC smoke-check script and inline frontend JavaScript.
-- Live RPC check could not complete because DNS/network access to `rpc.dotone.online`
-  was unavailable in this execution environment.
-- Solidity compilation and automated contract tests remain pending dependency installation.
+The NFT contract currently permits public minting; confirm that this is intentional before any production deployment.
