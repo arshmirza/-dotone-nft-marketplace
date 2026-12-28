@@ -276,6 +276,7 @@ async function run() {
       }
 
       await syncPendingMetadata();
+      if (process.env.RUN_ONCE === 'true') break;
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});
       console.error('Indexer error:', err.message);
@@ -286,4 +287,10 @@ async function run() {
   }
 }
 
-run();
+run()
+  .then(() => pool.end())
+  .catch(async (err) => {
+    console.error('Indexer stopped:', err);
+    await pool.end().catch(() => {});
+    process.exitCode = 1;
+  });
