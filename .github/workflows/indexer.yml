@@ -1,0 +1,33 @@
+name: DotOne NFT indexer
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run one indexing batch
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DOTONE_RPC_URL: https://rpc.dotone.online
+          NFT_CONTRACT: ${{ secrets.NFT_CONTRACT }}
+          MARKET_CONTRACT: ${{ secrets.MARKET_CONTRACT }}
+          START_BLOCK: ${{ vars.START_BLOCK }}
+          BATCH_SIZE: 500
+          CONFIRMATIONS: 3
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$NFT_CONTRACT" ] || [ -z "$MARKET_CONTRACT" ]; then
+            echo "Indexer skipped: add DATABASE_URL, NFT_CONTRACT and MARKET_CONTRACT repository secrets after contract deployment."
+            exit 0
+          fi
+          npm run indexer:once
