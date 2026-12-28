@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DotOne NFT Market — Chain 505</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f0d;
+      --glass: rgba(255, 255, 255, 0.05);
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #A9E39E;
+      --text: #eef5ee;
+      --muted: #98a89d;
+      --danger: #ff7b7b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: radial-gradient(circle at 15% 10%, rgba(169, 227, 158, 0.14), transparent 40%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 60px;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
+      padding: 18px 22px; border-radius: 20px; background: var(--glass);
+      border: 1px solid var(--border); backdrop-filter: blur(14px);
+    }
+    .brand h1 { margin: 0; font-size: 1.25rem; }
+    .brand small { color: var(--muted); }
+    .wallet-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      padding: 8px 12px; border-radius: 999px; font-size: 0.85rem;
+      background: rgba(169, 227, 158, 0.12); border: 1px solid rgba(169, 227, 158, 0.35);
+      color: var(--accent);
+    }
+    button {
+      cursor: pointer; border: 0; border-radius: 12px; padding: 11px 16px;
+      font-weight: 600; font-size: 0.92rem; transition: transform .12s ease;
+    }
+    button:active { transform: scale(0.98); }
+    .btn-accent { background: var(--accent); color: #0b130c; }
+    .btn-ghost { background: var(--glass); color: var(--text); border: 1px solid var(--border); }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px; margin-top: 18px;
+    }
+    .card {
+      padding: 20px; border-radius: 20px; background: var(--glass);
+      border: 1px solid var(--border); backdrop-filter: blur(12px);
+    }
+    .card h2 { margin: 0 0 14px; font-size: 1.05rem; color: var(--accent); }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin: 10px 0 5px; }
+    input {
+      width: 100%; padding: 11px 12px; border-radius: 11px;
+      border: 1px solid var(--border); background: rgba(0, 0, 0, 0.35);
+      color: var(--text); font-family: ui-monospace, monospace; font-size: 0.88rem;
+    }
+    .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    .status {
+      margin-top: 16px; padding: 14px 16px; border-radius: 14px;
+      background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border);
+      font-family: ui-monospace, monospace; font-size: 0.84rem; word-break: break-all;
+    }
+    .err { color: var(--danger); }
+    .ok { color: var(--accent); }
+    .claim-box {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 12px 14px; border-radius: 14px; background: rgba(169, 227, 158, 0.08);
+      border: 1px solid rgba(169, 227, 158, 0.25); margin-bottom: 12px;
+    }
+    .explore { margin-top: 18px; }
+    .explore-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    .explore-tools { display:grid; grid-template-columns: minmax(180px,1fr) 180px auto; gap:9px; width:100%; margin-top:12px; }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:14px; }
+    .stat { padding:13px; border:1px solid var(--border); border-radius:14px; background:rgba(0,0,0,.2); }
+    .stat small { display:block; color:var(--muted); margin-bottom:5px; }
+    .stat strong { font-size:1.05rem; }
+    .nft-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:13px; margin-top:14px; }
+    .nft-card { overflow:hidden; border:1px solid var(--border); border-radius:16px; background:rgba(0,0,0,.25); }
+    .nft-card img { display:block; width:100%; aspect-ratio:1/1; object-fit:cover; background:#151a16; }
+    .nft-info { padding:12px; }
+    .nft-info h3 { margin:0 0 6px; font-size:.98rem; }
+    .nft-meta { color:var(--muted); font-size:.78rem; word-break:break-all; }
+    .nft-buy { width:100%; margin-top:10px; }
+    .empty { padding:28px 12px; color:var(--muted); text-align:center; border:1px dashed var(--border); border-radius:14px; }
+    @media(max-width:600px) { .explore-tools {grid-template-columns:1fr;} .stats {grid-template-columns:1fr;} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>DotOne NFT Market</h1>
+        <small>Chain ID 505 · Native DOTO</small>
+      </div>
+      <div class="wallet-bar">
+        <span id="netBadge" class="pill">قطع</span>
+        <button id="connectBtn" class="btn-accent">اتصال کیف پول</button>
+        <button id="deepLinkBtn" class="btn-ghost">باز کردن در MetaMask</button>
+      </div>
+    </header>
+
+    <section class="card explore">
+      <div class="explore-head">
+        <div>
+          <h2 style="margin-bottom:4px;">Explore NFT</h2>
+          <small style="color:var(--muted);">بازار زنده از ایندکسر شبکه DotOne</small>
+        </div>
+        <button id="loadMarketBtn" class="btn-accent">بارگذاری بازار</button>
+      </div>
+      <label for="apiBase">آدرس API بازار</label>
+      <input id="apiBase" value="http://localhost:3001" dir="ltr" />
+      <div class="stats">
+        <div class="stat"><small>کف قیمت (DOTO)</small><strong id="floorStat">—</strong></div>
+        <div class="stat"><small>تعداد فروش</small><strong id="salesStat">—</strong></div>
+        <div class="stat"><small>لیست‌های فعال</small><strong id="activeStat">—</strong></div>
+      </div>
+      <div class="explore-tools">
+        <input id="marketSearch" placeholder="جست‌وجوی نام یا Token ID" />
+        <select id="marketSort" aria-label="مرتب‌سازی" style="border:1px solid var(--border);border-radius:11px;background:#101510;color:var(--text);padding:10px;">
+          <option value="newest">جدیدترین</option>
+          <option value="price_asc">ارزان‌ترین</option>
+          <option value="price_desc">گران‌ترین</option>
+        </select>
+        <button id="searchMarketBtn" class="btn-ghost">جست‌وجو</button>
+      </div>
+      <div id="marketGrid" class="nft-grid"><div class="empty">برای دریافت NFTها، «بارگذاری بازار» را بزنید.</div></div>
+      <div id="marketPager" class="row" style="justify-content:center;"></div>
+    </section>
+
+    <div class="card" style="margin-top: 18px;">
+      <h2>تنظیم آدرس قراردادها</h2>
+      <div class="grid" style="margin-top: 0;">
+        <div>
+          <label>آدرس DotOneNFT</label>
+          <input id="nftAddr" placeholder="0x..." />
+        </div>
+        <div>
+          <label>آدرس DotOneMarketplace</label>
+          <input id="marketAddr" placeholder="0x..." />
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <h2>۱. Mint NFT</h2>
+        <label>Token URI</label>
+        <input id="mintUri" placeholder="ipfs://bafy.../metadata.json" />
+        <label>گیرنده رویالتی</label>
+        <input id="royaltyAddr" placeholder="0x..." />
+        <label>درصد رویالتی (BPS)</label>
+        <input id="royaltyBps" type="number" value="500" />
+        <div class="row">
+          <button id="mintBtn" class="btn-accent" style="width:100%;">Mint</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>۲. لیست کردن برای فروش</h2>
+        <label>Token ID</label>
+        <input id="listTokenId" type="number" min="1" placeholder="1" />
+        <label>قیمت (DOTO)</label>
+        <input id="listPrice" placeholder="10.5" />
+        <label>توکن پرداخت</label>
+        <input id="listPayToken" value="0x0000000000000000000000000000000000000000" />
+        <div class="row">
+          <button id="approveBtn" class="btn-ghost" style="flex:1;">Approve All</button>
+          <button id="listBtn" class="btn-accent" style="flex:1;">List Item</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>۳. خرید، آفر و برداشت سهم</h2>
+        <label>Listing ID</label>
+        <input id="buyListingId" placeholder="0x..." />
+        <label>مبلغ خرید (DOTO)</label>
+        <input id="buyValue" placeholder="10.5" />
+        <div class="row">
+          <button id="buyBtn" class="btn-accent" style="width:100%;">Buy Item</button>
+        </div>
+
+        <label>مبلغ Offer (DOTO - ۲۴ ساعت)</label>
+        <input id="offerAmount" placeholder="5.0" />
+        <label>Offer ID (برای Accept/Cancel)</label>
+        <input id="offerIdInput" placeholder="0x..." />
+        <div class="row">
+          <button id="makeOfferBtn" class="btn-ghost" style="flex:1;">Make Offer</button>
+          <button id="acceptOfferBtn" class="btn-accent" style="flex:1;">Accept Offer</button>
+        </div>
+
+        <hr style="border:0;border-top:1px solid var(--border);margin:18px 0;" />
+
+        <div class="claim-box">
+          <div>
+            <div style="font-size:0.8rem;color:var(--muted);">سهم قابل برداشت (DOTO)</div>
+            <strong id="pendingDoto">0.0 DOTO</strong>
+          </div>
+          <button id="refreshClaimBtn" class="btn-ghost">به‌روزرسانی</button>
+        </div>
+        <button id="claimBtn" class="btn-accent" style="width:100%;">Claim Proceeds</button>
+      </section>
+    </div>
+
+    <div id="statusBox" class="status">آماده اتصال به DotOne Smart Chain (505).</div>
+  </div>
+
+  <script>
+    const DOTONE_CHAIN = {
+      chainId: "0x1f9",
+      chainName: "DotOne Smart Chain",
+      nativeCurrency: { name: "DOTO", symbol: "DOTO", decimals: 18 },
+      rpcUrls: ["https://rpc.dotone.online"],
+      blockExplorerUrls: ["https://dotscan.one"]
+    };
+
+    const NFT_ABI = [
+      "function mint(address to, string uri, address royaltyReceiver, uint96 royaltyBps) returns (uint256)",
+      "function setApprovalForAll(address operator, bool approved)",
+      "function isApprovedForAll(address owner, address operator) view returns (bool)"
+    ];
+
+    const MARKET_ABI = [
+      "function listItem(address nftContract, uint256 tokenId, uint256 price, address paymentToken) returns (bytes32)",
+      "function buyItem(bytes32 listingId) payable",
+      "function makeOffer(address nftContract, uint256 tokenId, address paymentToken, uint256 amount, uint64 durationSeconds) payable returns (bytes32)",
+      "function acceptOffer(bytes32 offerId)",
+      "function withdrawProceeds(address paymentToken)",
+      "function pendingProceeds(address account, address paymentToken) view returns (uint256)",
+      "event ItemListed(bytes32 indexed listingId, address indexed nftContract, uint256 indexed tokenId, address seller, uint256 price, address paymentToken)",
+      "event OfferCreated(bytes32 indexed offerId, address indexed nftContract, uint256 indexed tokenId, address buyer, uint256 amount, address paymentToken, uint64 expiresAt)"
+    ];
+
+    const ZERO_ADDR = "0x0000000000000000000000000000000000000000";
+    let provider, signer, account;
+    let marketOffset = 0;
+    const PAGE_SIZE = 24;
+    const $ = (id) => document.getElementById(id);
+
+    function logStatus(msg, type = "") {
+      const box = $("statusBox");
+      box.className = `status ${type}`;
+      box.textContent = msg;
+    }
+
+    function getAddresses() {
+      const nft = $("nftAddr").value.trim();
+      const market = $("marketAddr").value.trim();
+      if (!ethers.isAddress(nft) || !ethers.isAddress(market)) {
+        throw new Error("آدرس قرارداد NFT یا Marketplace معتبر نیست.");
+      }
+      return { nft, market };
+    }
+
+    async function ensureDotOneNetwork(rawProvider) {
+      try {
+        await rawProvider.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: DOTONE_CHAIN.chainId }]
+        });
+      } catch (err) {
+        if (err.code === 4902) {
+          await rawProvider.request({
+            method: "wallet_addEthereumChain",
+            params: [DOTONE_CHAIN]
+          });
+        } else {
+          throw err;
+        }
+      }
+    }
+
+    async function connectWallet() {
+      const raw = window.ethereum;
+      if (!raw) return logStatus("کیف پول یافت نشد.", "err");
+      await raw.request({ method: "eth_requestAccounts" });
+      await ensureDotOneNetwork(raw);
+      provider = new ethers.BrowserProvider(raw);
+      signer = await provider.getSigner();
+      account = await signer.getAddress();
+      const net = await provider.getNetwork();
+      $("netBadge").textContent = `${account.slice(0, 6)}...${account.slice(-4)} · ${net.chainId}`;
+      if (net.chainId !== 505n) throw new Error("شبکه کیف پول DotOne نیست.");
+      logStatus(`متصل شد: ${account}`, "ok");
+      await refreshPending();
+    }
+
+    async function refreshPending() {
+      if (!signer || !ethers.isAddress($("marketAddr").value.trim())) return;
+      const market = new ethers.Contract($("marketAddr").value.trim(), MARKET_ABI, provider);
+      const pending = await market.pendingProceeds(account, ZERO_ADDR);
+      $("pendingDoto").textContent = `${ethers.formatEther(pending)} DOTO`;
+    }
+
+
+    function apiRoot() {
+      const value = $("apiBase").value.trim().replace(/\/+$/, "");
+      if (!/^https?:\/\//i.test(value)) throw new Error("آدرس API باید با http:// یا https:// شروع شود.");
+      return value;
+    }
+
+    function safeImage(url) {
+      if (typeof url !== "string") return "";
+      if (url.startsWith("ipfs://")) return "https://ipfs.io/ipfs/" + url.slice(7);
+      try {
+        const parsed = new URL(url);
+        return ["https:", "http:"].includes(parsed.protocol) ? parsed.href : "";
+      } catch { return ""; }
+    }
+
+    function shortAddress(value) {
+      return typeof value === "string" ? value.slice(0, 6) + "…" + value.slice(-4) : "—";
+    }
+
+    async function loadMarket(reset = true) {
+      try {
+        if (reset) marketOffset = 0;
+        const root = apiRoot();
+        const query = new URLSearchParams({
+          limit: String(PAGE_SIZE),
+          offset: String(marketOffset),
+          sort: $("marketSort").value,
+          q: $("marketSearch").value.trim()
+        });
+        const [listRes, statsRes] = await Promise.all([
+          fetch(`${root}/api/explore?${query}`),
+          fetch(`${root}/api/stats`)
+        ]);
+        if (!listRes.ok) throw new Error(`API Explore پاسخ ${listRes.status} داد.`);
+        if (!statsRes.ok) throw new Error(`API Stats پاسخ ${statsRes.status} داد.`);
+        const [data, stats] = await Promise.all([listRes.json(), statsRes.json()]);
+        $("floorStat").textContent = stats.floor_price_wei ? Number(ethers.formatEther(stats.floor_price_wei)).toLocaleString("en-US", {maximumFractionDigits:4}) : "—";
+        $("salesStat").textContent = Number(stats.sales_count || 0).toLocaleString("en-US");
+        $("activeStat").textContent = Number(stats.active_listings || 0).toLocaleString("en-US");
+        const grid = $("marketGrid");
+        grid.replaceChildren();
+        if (!data.items?.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "فعلاً NFT لیست‌شده‌ای پیدا نشد. پس از ثبت لیستینگ و ایندکس شدن بلاک دوباره بررسی کنید.";
+          grid.append(empty);
+        }
+        for (const item of data.items || []) {
+          const card = document.createElement("article");
+          card.className = "nft-card";
+          const image = document.createElement("img");
+          image.loading = "lazy";
+          image.alt = item.metadata?.name || `NFT #${item.token_id}`;
+          image.src = safeImage(item.image_url || item.metadata?.image) || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23151a16'/%3E%3Ctext x='50%25' y='50%25' fill='%23A9E39E' text-anchor='middle' font-size='28'%3EDotOne NFT%3C/text%3E%3C/svg%3E";
+          image.onerror = () => { image.removeAttribute("src"); };
+          const info = document.createElement("div");
+          info.className = "nft-info";
+          const title = document.createElement("h3");
+          title.textContent = item.metadata?.name || `NFT #${item.token_id}`;
+          const details = document.createElement("div");
+          details.className = "nft-meta";
+          const isNative = item.payment_token === "NATIVE_DOTO" || item.payment_token === ZERO_ADDR.toLowerCase();
+          const price = isNative ? `${ethers.formatEther(item.price_wei)} DOTO` : `${item.price_wei} · ${shortAddress(item.payment_token)}`;
+          details.textContent = `${price} · فروشنده ${shortAddress(item.seller_address)}`;
+          const buy = document.createElement("button");
+          buy.className = "btn-accent nft-buy";
+          buy.textContent = isNative ? "خرید با DOTO" : "توکن پرداختی پشتیبانی نشده";
+          buy.disabled = !isNative;
+          buy.addEventListener("click", () => buyFromExplore(item).catch(e => logStatus(e.message, "err")));
+          info.append(title, details, buy);
+          card.append(image, info);
+          grid.append(card);
+        }
+        const pager = $("marketPager");
+        pager.replaceChildren();
+        if (marketOffset > 0) {
+          const prev = document.createElement("button");
+          prev.className = "btn-ghost"; prev.textContent = "قبلی";
+          prev.onclick = () => { marketOffset = Math.max(0, marketOffset - PAGE_SIZE); loadMarket(false); };
+          pager.append(prev);
+        }
+        if (marketOffset + PAGE_SIZE < Number(data.total || 0)) {
+          const next = document.createElement("button");
+          next.className = "btn-ghost"; next.textContent = "بعدی";
+          next.onclick = () => { marketOffset += PAGE_SIZE; loadMarket(false); };
+          pager.append(next);
+        }
+        logStatus(`بازار به‌روزرسانی شد؛ ${data.total || 0} لیست فعال.`, "ok");
+      } catch (e) {
+        $("marketGrid").textContent = "";
+        const error = document.createElement("div");
+        error.className = "empty";
+        error.textContent = `اتصال به API ناموفق بود: ${e.message}`;
+        $("marketGrid").append(error);
+        logStatus(e.message, "err");
+      }
+    }
+
+    async function buyFromExplore(item) {
+      if (!signer) await connectWallet();
+      const { market } = getAddresses();
+      if (item.payment_token !== "NATIVE_DOTO" && item.payment_token !== ZERO_ADDR.toLowerCase()) {
+        throw new Error("این لیستینگ با توکن ERC-20 است؛ خرید ERC-20 در رابط فعلی فعال نشده است.");
+      }
+      const contract = new ethers.Contract(market, MARKET_ABI, signer);
+      const tx = await contract.buyItem(item.listing_id, { value: BigInt(item.price_wei) });
+      logStatus("تراکنش خرید ارسال شد؛ منتظر تأیید شبکه…");
+      await tx.wait();
+      logStatus("خرید با موفقیت تأیید شد.", "ok");
+      await refreshPending();
+      await loadMarket(false);
+    }
+
+    $("loadMarketBtn").onclick = () => loadMarket(true);
+    $("searchMarketBtn").onclick = () => loadMarket(true);
+    $("marketSort").onchange = () => loadMarket(true);
+    $("marketSearch").addEventListener("keydown", e => { if (e.key === "Enter") loadMarket(true); });
+
+    $("connectBtn").onclick = () => connectWallet().catch(e => logStatus(e.message, "err"));
+    if (window.ethereum?.on) {
+      window.ethereum.on("accountsChanged", () => { signer = null; provider = null; account = null; $("netBadge").textContent = "قطع"; logStatus("حساب کیف پول تغییر کرد؛ دوباره متصل شوید."); });
+      window.ethereum.on("chainChanged", () => location.reload());
+    }
+
+    $("deepLinkBtn").onclick = () => {
+      const cleanUrl = location.href.replace(/^https?:\/\//, "");
+      location.href = `https://metamask.app.link/dapp/${cleanUrl}`;
+    };
+
+    $("mintBtn").onclick = async () => {
+      try {
+        if (!signer) await connectWallet();
+        const { nft } = getAddresses();
+        const contract = new ethers.Contract(nft, NFT_ABI, signer);
+        const tx = await contract.mint(account, $("mintUri").value.trim(), $("royaltyAddr").value.trim() || account, Number($("royaltyBps").value || 0));
+        const receipt = await tx.wait();
+        logStatus(`Mint انجام شد. Block: ${receipt.blockNumber}`, "ok");
+      } catch (e) { logStatus(e.message, "err"); }
+    };
+
+    $("approveBtn").onclick = async () => {
+      try {
+        if (!signer) await connectWallet();
+        const { nft, market } = getAddresses();
+        const contract = new ethers.Contract(nft, NFT_ABI, signer);
+        const tx = await contract.setApprovalForAll(market, true);
+        await tx.wait();
+        logStatus("Approval انجام شد.", "ok");
+      } catch (e) { logStatus(e.message, "err"); }
+    };
+
+    $("listBtn").onclick = async () => {
+      try {
+        if (!signer) await connectWallet();
+        const { nft, market } = getAddresses();
+        const contract = new ethers.Contract(market, MARKET_ABI, signer);
+        const tx = await contract.listItem(nft, BigInt($("listTokenId").value), ethers.parseEther($("listPrice").value.trim()), $("listPayToken").value.trim() || ZERO_ADDR);
+        const receipt = await tx.wait();
+        for (const log of receipt.logs) {
+          try {
+            const parsed = contract.interface.parseLog(log);
+            if (parsed?.name === "ItemListed") $("buyListingId").value = parsed.args.listingId;
+          } catch {}
+        }
+        logStatus("لیستینگ ثبت شد.", "ok");
+      } catch (e) { logStatus(e.message, "err"); }
+    };
+
+    $("buyBtn").onclick = async () => {
+      try {
+        if (!signer) await connectWallet();
+        const { market } = getAddresses();
+        const contract = new ethers.Contract(market, MARKET_ABI, signer);
+        const tx = await contract.buyItem($("buyListingId").value.trim(), { value: ethers.parseEther($("buyValue").value.trim() || "0") });
+        await tx.wait();
+        logStatus("خرید انجام شد.", "ok");
+        await refreshPending();
+      } catch (e) { logStatus(e.message, "err"); }
+    };
+
+    $("makeOfferBtn").onclick = async () => {
+      try {
+        if (!signer) await connectWallet();
+        const { nft, market } = getAddresses();
+        const amountWei = ethers.parseEther($("offerAmount").value.trim());
+        const contract = new ethers.Contract(market, MARKET_ABI, signer);
+        const tx = await contract.makeOffer(nft, BigInt($("listTokenId").value), ZERO_ADDR, amountWei, 86400, { value: amountWei });
+        const receipt = await tx.wait();
+        for (const log of receipt.logs) {
+          try {
+            const parsed = contract.interface.parseLog(log);
+            if (parsed?.name === "OfferCreated") $("offerIdInput").value = parsed.args.offerId;
+          } catch {}
+        }
+        logStatus("آفر ثبت شد.", "ok");
+      } catch (e) { logStatus(e.message, "err"); }
+    };
+
+    $("acceptOfferBtn").onclick = async () => {
+      try {
+        if (!signer) await connectWallet();
+        const { market } = getAddresses();
+        const contract = new ethers.Contract(market, MARKET_ABI, signer);
+        const tx = await contract.acceptOffer($("offerIdInput").value.trim());
+        await tx.wait();
+        logStatus("آفر پذیرفته شد.", "ok");
+        await refreshPending();
+      } catch (e) { logStatus(e.message, "err"); }
+    };
+
+    $("refreshClaimBtn").onclick = () => refreshPending().catch(e => logStatus(e.message, "err"));
+    $("claimBtn").onclick = async () => {
+      try {
+        if (!signer) await connectWallet();
+        const { market } = getAddresses();
+        const contract = new ethers.Contract(market, MARKET_ABI, signer);
+        const tx = await contract.withdrawProceeds(ZERO_ADDR);
+        await tx.wait();
+        logStatus("سهم برداشت شد.", "ok");
+        await refreshPending();
+      } catch (e) { logStatus(e.message, "err"); }
+    };
+  </script>
+</body>
+</html>
